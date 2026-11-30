@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- ============================================================
+         BLE: comunicación con el estuche MediCase
+         ============================================================ -->
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="false" />
+
+    <!-- Android 11 (API 30) o inferior: permisos clásicos de Bluetooth -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+
+    <!-- Android 12+ (API 31): permisos de "Dispositivos cercanos" -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!--
+      Ubicación del teléfono: la usa el Mapa para mostrar dónde está la persona junto al
+      estuche (con permiso en tiempo de ejecución) y el Bluetooth en versiones antiguas.
+      La posición del estuche nunca sale de aquí: viene de su propio GPS.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!--
+      Calendario del teléfono: el asistente lee título, hora y lugar de los eventos próximos
+      para aconsejar según la agenda. Solo lectura y solo si la persona lo permite.
+    -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
+    <!-- Descarga del mapa (OpenStreetMap), el clima y el asistente de IA -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Android 13+ (API 33): permiso para mostrar notificaciones de alerta -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Las alarmas de los recordatorios de insulina se pierden al apagar el teléfono: se reprograman al arrancar -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Para saber si el teléfono tiene dictado por voz (Android 11+ oculta las demás apps). -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".MediCaseApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MediCaseClinico">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MediCaseClinico"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Recordatorios de insulina: la alarma de cada hora y la reprogramación al arrancar -->
+        <receiver
+            android:name=".data.reminder.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Widget de la pantalla de inicio "Estado de la insulina" (Jetpack Glance) -->
+        <receiver
+            android:name=".ui.widget.MediCaseWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/medicase_widget_info" />
+        </receiver>
+
+        <!-- Widget de la pantalla de inicio "Últimas alertas" (Jetpack Glance) -->
+        <receiver
+            android:name=".ui.widget.alerts.RecentAlertsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/alerts_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/recent_alerts_widget_info" />
+        </receiver>
+
+        <!-- Comparte el Reporte Médico (PDF) con otras apps sin exponer el resto de archivos -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/report_file_paths" />
+        </provider>
+    </application>
+
+</manifest>
